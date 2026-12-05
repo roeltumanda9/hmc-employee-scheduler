@@ -1,6 +1,11 @@
 import { DEFAULT_BANNER_URL } from "./brand";
 import { MONTHS, PERIOD_LABELS, periodTitle } from "./dates";
-import { findDepartment, leaveChecker, resolveShift } from "./settings";
+import {
+  findDepartment,
+  leaveChecker,
+  presenceChecker,
+  resolveShift,
+} from "./settings";
 import { isWorking, tallyDays } from "./statuses";
 
 function escapeHtml(value) {
@@ -139,11 +144,13 @@ export function printSchedule({
   // Only Leave gets a total in the manpower row.
   let grandLeave = 0;
   const isLeave = leaveChecker(settings);
+  const countsAsPresent = presenceChecker(settings);
 
   const rowFor = (emp) => {
       const { present, off, leave } = tallyDays(
         days.map((d) => lookup[`${emp.id}|${d.iso}`]),
         isLeave,
+        countsAsPresent,
       );
 
       const cells = days
@@ -192,7 +199,7 @@ export function printSchedule({
       let count = 0;
       for (const emp of visibleEmployees) {
         const st = lookup[`${emp.id}|${d.iso}`];
-        if (isWorking(st, isLeave)) count++;
+        if (isWorking(st, countsAsPresent)) count++;
       }
       return `<td class="count${isWeekend(d) ? " we" : ""}">${count}</td>`;
     })

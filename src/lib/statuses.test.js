@@ -22,6 +22,16 @@ describe("tallyDays (grid + print totals)", () => {
     expect(tallyDays(["VL", "IL", "OFF"], isLeave)).toEqual({ present: 1, off: 1, leave: 1 });
   });
 
+  it("omits non-present, non-leave shifts from all totals", () => {
+    const isLeave = (code) => code === "SL";
+    const countsAsPresent = (code) => code !== "HOL-ND";
+    expect(tallyDays(["AM", "HOL-ND", "SL", "OFF"], isLeave, countsAsPresent)).toEqual({
+      present: 1,
+      off: 1,
+      leave: 1,
+    });
+  });
+
   it("counts present, off and incentive leave, ignoring empty days", () => {
     expect(tallyDays(["AM", "PM", "OFF", "IL", undefined, null, "", "DUTY"])).toEqual({
       present: 3,
@@ -47,6 +57,10 @@ describe("isWorking (daily manpower)", () => {
     expect(isWorking("SL")).toBe(false);
     expect(isWorking(undefined)).toBe(false);
   });
+
+  it("respects a shift's physical-presence setting", () => {
+    expect(isWorking("HOL-ND", (code) => code !== "HOL-ND")).toBe(false);
+  });
 });
 
 describe("makeShift", () => {
@@ -55,6 +69,13 @@ describe("makeShift", () => {
     expect(makeShift({ code: "SL", is_leave: false }).isLeave).toBe(false);
     expect(makeShift({ code: "SL" }).isLeave).toBe(true);
     expect(makeShift({ code: "AM" }).isLeave).toBe(false);
+  });
+
+  it("defaults work shifts to present but lets a shift opt out", () => {
+    expect(makeShift({ code: "AM" }).countsAsPresent).toBe(true);
+    expect(makeShift({ code: "HOL-ND", counts_as_present: false }).countsAsPresent).toBe(false);
+    expect(makeShift({ code: "SL", is_leave: true }).countsAsPresent).toBe(false);
+    expect(makeShift({ code: "OFF" }).countsAsPresent).toBe(false);
   });
 
   it("applies the palette color", () => {

@@ -44,10 +44,19 @@ const isDefaultLeave = (code) => DEFAULT_LEAVE_CODES.includes(code);
 
 /**
  * Normalized shift: { code, label, time, color, classes, print, sortOrder,
- * isLeave }. `is_leave` comes from the shift_types table.
+ * isLeave, countsAsPresent }. Flags come from the shift_types table.
  */
-export function makeShift({ code, label, time, color, sort_order, is_leave }) {
+export function makeShift({
+  code,
+  label,
+  time,
+  color,
+  sort_order,
+  is_leave,
+  counts_as_present,
+}) {
   const key = SHIFT_COLORS[color] ? color : FALLBACK_COLOR;
+  const isLeave = is_leave ?? isDefaultLeave(code);
   return {
     code,
     label: label || code,
@@ -56,7 +65,9 @@ export function makeShift({ code, label, time, color, sort_order, is_leave }) {
     classes: SHIFT_COLORS[key].classes,
     print: SHIFT_COLORS[key].print,
     sortOrder: sort_order ?? 0,
-    isLeave: is_leave ?? isDefaultLeave(code),
+    isLeave,
+    countsAsPresent:
+      code !== "OFF" && !isLeave && (counts_as_present ?? true),
   };
 }
 
@@ -69,6 +80,7 @@ export function unknownShift(code) {
     classes: UNKNOWN_CLASSES,
     print: SHIFT_COLORS[FALLBACK_COLOR].print,
     isLeave: false,
+    countsAsPresent: true,
   };
 }
 
@@ -108,19 +120,28 @@ export const STATUSES = [
 // see src/lib/settings.js (`shiftsForDepartment`, `resolveShift`).
 
 /**
- * Whether a shift counts as physically present (daily manpower): any shift
- * except OFF and leave. Pass `isLeave` from settings (`leaveChecker`).
+ * Whether a shift counts as physically present (daily manpower). Pass
+ * `countsAsPresent` from settings (`presenceChecker`).
  */
-export function isWorking(code, isLeave = isDefaultLeave) {
-  return !!code && code !== "OFF" && !isLeave(code);
+export function isWorking(
+  code,
+  countsAsPresent = (value) =>
+    value !== "OFF" && !isDefaultLeave(value),
+) {
+  return !!code && countsAsPresent(code);
 }
 
 /**
  * Day totals for a list of shift codes (empty days are ignored), as used by
  * the grid and the printed sheet: present (total working days), off, leave
- * (every leave type). Pass `isLeave` from settings (`leaveChecker`).
+ * (every leave type). Shifts excluded from physical presence aren't counted
+ * in these totals. Pass `isLeave` and `countsAsPresent` from settings.
  */
-export function tallyDays(codes, isLeave = isDefaultLeave) {
+export function tallyDays(
+  codes,
+  isLeave = isDefaultLeave,
+  countsAsPresent = (code) => code !== "OFF" && !isLeave(code),
+) {
   let present = 0;
   let off = 0;
   let leave = 0;
@@ -128,7 +149,7 @@ export function tallyDays(codes, isLeave = isDefaultLeave) {
     if (!code) continue;
     if (code === "OFF") off++;
     else if (isLeave(code)) leave++;
-    else present++;
+    else if (countsAsPresent(code)) present++;
   }
   return { present, off, leave };
 }

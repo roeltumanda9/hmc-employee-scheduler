@@ -4,6 +4,7 @@ import {
   findShift,
   leaveChecker,
   leaveTypes,
+  presenceChecker,
   shiftsForDepartment,
   useSettings,
 } from "../lib/settings";
@@ -131,13 +132,14 @@ export default function ScheduleGrid({
   }, [periodKey, todayIndex, paneWidth, z.fit, z.dayW]);
 
   const isLeave = leaveChecker(settings);
+  const countsAsPresent = presenceChecker(settings);
 
   const dailyManpower = {};
   for (const d of days) {
     let count = 0;
     for (const emp of employees) {
       const st = lookup[`${emp.id}|${d.iso}`]?.status;
-      if (isWorking(st, isLeave)) count++;
+      if (isWorking(st, countsAsPresent)) count++;
     }
     dailyManpower[d.iso] = count;
   }
@@ -149,6 +151,7 @@ export default function ScheduleGrid({
       days.map((d) => lookup[`${emp.id}|${d.iso}`]?.status),
     ),
     isLeave,
+    countsAsPresent,
   );
 
   // Day column styling shared by header, body and footer.
@@ -331,6 +334,7 @@ export default function ScheduleGrid({
               const { present, off, leave } = tallyDays(
                 days.map((d) => lookup[`${emp.id}|${d.iso}`]?.status),
                 isLeave,
+                countsAsPresent,
               );
               const total = present;
               const values = { leave, present, off, total };

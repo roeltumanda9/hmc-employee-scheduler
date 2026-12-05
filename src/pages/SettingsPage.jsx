@@ -439,6 +439,11 @@ function ShiftTypeRow({ shift, editable, onSaved }) {
                 Leave
               </span>
             )}
+            {!shift.isLeave && !shift.countsAsPresent && (
+              <span className="shrink-0 text-[0.625rem] uppercase tracking-wider font-semibold text-amber-800 bg-amber-50 ring-1 ring-inset ring-amber-600/15 rounded-full px-2 py-0.5">
+                Not physically present
+              </span>
+            )}
             {isProtected && (
               <span className="shrink-0 text-[0.625rem] uppercase tracking-wider font-semibold text-slate-500 bg-slate-100 rounded-full px-2 py-0.5">
                 Required
@@ -504,6 +509,7 @@ function ShiftTypeForm({ shift, isNew = false, onCancel, onSaved }) {
     time: shift?.time || "",
     color: shift?.color || "sky",
     isLeave: shift?.isLeave || false,
+    countsAsPresent: shift?.countsAsPresent ?? true,
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -515,11 +521,16 @@ function ShiftTypeForm({ shift, isNew = false, onCancel, onSaved }) {
     form.label.trim() !== shift.label ||
     form.time.trim() !== shift.time ||
     form.color !== shift.color ||
-    form.isLeave !== shift.isLeave;
+    form.isLeave !== shift.isLeave ||
+    form.countsAsPresent !== shift.countsAsPresent;
   const preview = SHIFT_COLORS[form.color] || SHIFT_COLORS.gray;
 
   function update(field, value) {
-    setForm((f) => ({ ...f, [field]: value }));
+    setForm((f) => ({
+      ...f,
+      [field]: value,
+      ...(field === "isLeave" && value ? { countsAsPresent: false } : {}),
+    }));
     setError("");
   }
 
@@ -540,11 +551,14 @@ function ShiftTypeForm({ shift, isNew = false, onCancel, onSaved }) {
     setError("");
     // `is_leave` exists only after supabase/proposed_leave_types.sql.
     const leaveField = settings.leaveColumn ? { is_leave: form.isLeave } : {};
+    const presenceField = settings.presenceColumn
+      ? { counts_as_present: form.countsAsPresent }
+      : {};
     const nextOrder =
       Math.max(0, ...settings.shifts.map((s) => s.sortOrder || 0)) + 1;
     const { data, error } = isNew
-      ? await insertShiftType({ code, label, default_time: time || null, color: form.color, sort_order: nextOrder, ...leaveField })
-      : await updateShiftType(shift.code, { label, default_time: time || null, color: form.color, ...leaveField });
+      ? await insertShiftType({ code, label, default_time: time || null, color: form.color, sort_order: nextOrder, ...leaveField, ...presenceField })
+      : await updateShiftType(shift.code, { label, default_time: time || null, color: form.color, ...leaveField, ...presenceField });
     setSaving(false);
 
     if (error?.code === "23505") return setError(`A shift with the code ${code} already exists.`);
@@ -617,6 +631,28 @@ function ShiftTypeForm({ shift, isNew = false, onCancel, onSaved }) {
               <span className="block text-xs text-slate-500 mt-0.5 leading-relaxed">
                 Leave appears under “Leave” in the Scheduler for every department, counts in the Leave total
                 (not as a working day) and shows on each employee’s leave summary.
+              </span>
+            </span>
+          </label>
+        )}
+
+        {settings.presenceColumn && (
+          <label className="flex items-start gap-3 cursor-pointer rounded-xl bg-slate-50/80 ring-1 ring-inset ring-slate-900/[0.05] p-3.5 hover:bg-slate-50 transition-colors">
+            <input
+              type="checkbox"
+              checked={form.countsAsPresent}
+              onChange={(e) => update("countsAsPresent", e.target.checked)}
+              disabled={form.isLeave || code === "OFF"}
+              className="mt-0.5 w-[1.125rem] h-[1.125rem] accent-green-600 shrink-0"
+            />
+            <span>
+              <span className="block text-sm font-semibold text-slate-900">
+                Counts as physically present
+              </span>
+              <span className="block text-xs text-slate-500 mt-0.5 leading-relaxed">
+                Turn this off for shifts such as Holiday Non-Duty. It stays
+                available in the schedule but is excluded from Physical Present,
+                daily manpower, and working-day totals. It is not treated as leave.
               </span>
             </span>
           </label>

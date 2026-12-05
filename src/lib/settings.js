@@ -22,6 +22,8 @@ export const DEFAULT_SETTINGS = {
   shiftsSource: "defaults",
   // True once supabase/proposed_leave_types.sql has added shift_types.is_leave.
   leaveColumn: false,
+  // True once supabase/proposed_shift_presence.sql adds counts_as_present.
+  presenceColumn: false,
   // True once supabase/proposed_shift_notes.sql has added departments.shift_notes.
   notesColumn: false,
   shiftsError: "",
@@ -67,6 +69,7 @@ function shiftsFrom(res) {
     ),
     shiftsSource: "database",
     leaveColumn: res.data.some((row) => "is_leave" in row),
+    presenceColumn: res.data.some((row) => "counts_as_present" in row),
     shiftsError: "",
   };
 }
@@ -175,6 +178,17 @@ export function leaveTypes(settings) {
 /** `(code) => boolean` for tallyDays / isWorking. Unknown codes aren't leave. */
 export function leaveChecker(settings) {
   return (code) => !!findShift(settings, code)?.isLeave;
+}
+
+/** `(code) => boolean` for daily manpower and physical-present totals. */
+export function presenceChecker(settings) {
+  const isLeave = leaveChecker(settings);
+  return (code) => {
+    const shift = findShift(settings, code);
+    return shift
+      ? shift.countsAsPresent
+      : !!code && code !== "OFF" && !isLeave(code);
+  };
 }
 
 /* ---------- Writes (Settings page, super_admin only via RLS) ----------

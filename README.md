@@ -29,6 +29,7 @@ A web app for planning staff shifts across Hofileña Medical Centrum and its sis
 - One **Leave** option in the shift picker, with six types: Sick, Maternity, Paternity, Incentive, Unpaid and Other.
 - Leave counts toward the **Leave** total, not as a working day or toward daily manpower.
 - **5 leave days per employee per year**, all types combined. Once someone reaches the limit, Leave is locked for them and the picker shows how many days are used.
+- Shift types can independently be marked as not physically present. These remain schedulable but do not count toward Physical Present, daily manpower or working-day totals; they are not leave.
 
 ### Employees
 - A searchable directory, grouped by department, with a department filter.

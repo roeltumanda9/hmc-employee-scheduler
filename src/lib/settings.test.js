@@ -9,6 +9,7 @@ const {
   findShift,
   leaveChecker,
   leaveTypes,
+  presenceChecker,
   resolveShift,
   shiftsForDepartment,
 } = await import("./settings");
@@ -16,13 +17,14 @@ const { makeShift } = await import("./statuses");
 
 const settings = {
   departments: [
-    { name: "H Hotel", active: true, shifts: ["PM", "AM", "GONE", "IL", "OFF"], shift_times: {} },
+    { name: "H Hotel", active: true, shifts: ["PM", "AM", "HOL-ND", "GONE", "IL", "OFF"], shift_times: {} },
     { name: "Wellness", active: false, shifts: ["DUTY", "OFF"], shift_times: { DUTY: "8:00 AM – 5:00 PM" }, shift_notes: { DUTY: "CHEM, HEMA" } },
   ],
   shifts: [
     makeShift({ code: "AM", label: "AM Shift", time: "6:00 AM – 2:00 PM", color: "blue" }),
     makeShift({ code: "PM", label: "PM Shift", time: "2:00 PM – 10:00 PM", color: "amber" }),
     makeShift({ code: "DUTY", label: "Duty", time: "10:00 AM – 7:00 PM", color: "sky" }),
+    makeShift({ code: "HOL-ND", label: "Holiday Non-Duty", counts_as_present: false }),
     makeShift({ code: "OFF", label: "Day Off", color: "gray" }),
     makeShift({ code: "SL", label: "Sick Leave", color: "red", is_leave: true }),
     makeShift({ code: "IL", label: "Incentive Leave", color: "mint", is_leave: true }),
@@ -52,6 +54,17 @@ describe("findShift", () => {
   });
 });
 
+describe("presenceChecker", () => {
+  it("excludes configured non-present shifts but keeps unknown codes compatible", () => {
+    const countsAsPresent = presenceChecker(settings);
+    expect(countsAsPresent("AM")).toBe(true);
+    expect(countsAsPresent("HOL-ND")).toBe(false);
+    expect(countsAsPresent("IL")).toBe(false);
+    expect(countsAsPresent("OFF")).toBe(false);
+    expect(countsAsPresent("UNKNOWN")).toBe(true);
+  });
+});
+
 describe("resolveShift", () => {
   it("applies the department's time override", () => {
     expect(resolveShift(settings, "DUTY", "Wellness").time).toBe("8:00 AM – 5:00 PM");
@@ -72,6 +85,7 @@ describe("shiftsForDepartment (shift picker)", () => {
     expect(shiftsForDepartment(settings, "H Hotel").map((s) => s.code)).toEqual([
       "PM",
       "AM",
+      "HOL-ND",
       "OFF",
     ]);
   });
